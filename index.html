@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetScan Pro — Port Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Tokens ────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #050912;
+      --surface:   #0c1220;
+      --card:      #101829;
+      --border:    #1a2740;
+      --border2:   #243350;
+
+      --teal:      #00e5c3;
+      --teal-dim:  rgba(0,229,195,0.12);
+      --teal-glow: rgba(0,229,195,0.25);
+      --blue:      #3b82f6;
+      --purple:    #8b5cf6;
+
+      --critical:  #ef4444;
+      --high:      #f97316;
+      --medium:    #eab308;
+      --info:      #3b82f6;
+      --safe:      #22c55e;
+
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --muted2:    #94a3b8;
+
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Inter', sans-serif;
+
+      --radius: 10px;
+      --scan-color: var(--teal);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Grid BG ───────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.35;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    main { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+    /* ── Header ────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      padding: 3rem 0 2.5rem;
+    }
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--teal-dim);
+      border: 1px solid var(--teal);
+      border-radius: 50px;
+      padding: 0.3rem 1rem;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--teal);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+    }
+    .logo-badge::before { content: '●'; font-size: 0.5rem; animation: blink 1.5s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+    h1 {
+      font-family: var(--mono);
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      letter-spacing: -1px;
+      color: #fff;
+      line-height: 1.1;
+    }
+    h1 span { color: var(--teal); }
+    .subtitle {
+      margin-top: 0.8rem;
+      color: var(--muted2);
+      font-size: 0.95rem;
+      max-width: 480px;
+      margin-inline: auto;
+    }
+
+    /* ── Scan Card ─────────────────────────────────────────── */
+    .scan-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-top: 2.5rem;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-wrap .icon {
+      position: absolute;
+      left: 1rem;
+      color: var(--muted);
+      font-size: 1rem;
+      pointer-events: none;
+    }
+    input[type="text"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem 0.85rem 2.8rem;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px var(--teal-dim);
+    }
+    input[type="text"]::placeholder { color: var(--muted); }
+
+    /* Scan button */
+    #scan-btn {
+      background: var(--teal);
+      color: #000;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.5px;
+      padding: 0 1.8rem;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+    #scan-btn:hover:not(:disabled) { opacity: 0.88; }
+    #scan-btn:active:not(:disabled) { transform: scale(0.97); }
+    #scan-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Options row */
+    .options-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+      margin-bottom: 0.6rem;
+    }
+    .opt-label { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); }
+
+    /* Preset tabs */
+    .presets { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .preset-btn {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      color: var(--muted2);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 0.35rem 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-btn:hover { border-color: var(--teal); color: var(--teal); }
+    .preset-btn.active {
+      background: var(--teal-dim);
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
+    /* custom ports */
+    #custom-port-wrap { display: none; margin-top: 0.6rem; }
+    #custom-port-wrap input { font-size: 0.85rem; }
+    #custom-port-wrap.show { display: block; }
+
+    /* toggle */
+    .toggle-row { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+    .toggle-row input[type="checkbox"] { accent-color: var(--teal); width: 15px; height: 15px; cursor: pointer; }
+    .toggle-row span { font-size: 0.8rem; color: var(--muted2); font-family: var(--mono); }
+
+    /* Thread / timeout sliders */
+    .sliders { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.8rem; }
+    .slider-group { flex: 1; min-width: 180px; }
+    .slider-group label { font-size: 0.75rem; color: var(--muted); font-family: var(--mono); display: flex; justify-content: space-between; margin-bottom: 0.4rem; }
+    .slider-group label span { color: var(--teal); }
+    input[type="range"] { width: 100%; accent-color: var(--teal); cursor: pointer; }
+
+    /* ── Progress Bar ──────────────────────────────────────── */
+    #progress-wrap { display: none; margin-top: 1.5rem; }
+    #progress-wrap.show { display: block; }
+    .progress-label { font-family: var(--mono); font-size: 0.8rem; color: var(--muted2); margin-bottom: 0.5rem; display: flex; justify-content: space-between; }
+    .progress-track {
+      height: 6px;
+      background: var(--surface);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal), var(--blue));
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.3s;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0%   { opacity: 1; }
+      50%  { opacity: 0.7; }
+      100% { opacity: 1; }
+    }
+
+    /* ── Results ───────────────────────────────────────────── */
+    #results { display: none; margin-top: 2.5rem; }
+    #results.show { display: block; }
+
+    /* Summary cards */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .summary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      text-align: center;
+    }
+    .summary-card .val {
+      font-family: var(--mono);
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--teal);
+      line-height: 1;
+    }
+    .summary-card .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.4rem; }
+
+    /* Risk bar */
+    .risk-section { margin-bottom: 1.5rem; }
+    .risk-title { font-size: 0.75rem; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.6rem; }
+    .risk-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; gap: 2px; }
+    .risk-seg { height: 100%; transition: width 0.5s; border-radius: 99px; }
+    .risk-legend { display: flex; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap; }
+    .risk-legend .item { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; color: var(--muted2); font-family: var(--mono); }
+    .risk-legend .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* Filter tabs */
+    .filter-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; align-items: center; }
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover { border-color: var(--teal); color: var(--teal); }
+    .filter-btn.active { background: var(--teal-dim); border-color: var(--teal); color: var(--teal); }
+    .results-count { margin-left: auto; font-size: 0.75rem; font-family: var(--mono); color: var(--muted); }
+
+    /* Table */
+    .table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.82rem; }
+    thead tr { background: #0a1526; }
+    th { padding: 0.7rem 1rem; text-align: left; font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 500; border-bottom: 1px solid var(--border); }
+    td { padding: 0.65rem 1rem; border-top: 1px solid rgba(26,39,64,0.6); vertical-align: top; }
+    tr:hover td { background: rgba(0,229,195,0.03); }
+
+    .port-num { font-weight: 700; color: #fff; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 4px;
+      font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .badge-open { background: rgba(34,197,94,0.15); color: #22c55e; border: 1px solid #22c55e55; }
+    .svc { color: #a78bfa; }
+    .banner-text { color: var(--muted2); font-size: 0.75rem; word-break: break-all; }
+
+    /* Vuln badge */
+    .vuln-badge { font-size: 0.68rem; padding: 1px 7px; border-radius: 4px; font-weight: 600; white-space: nowrap; display: inline-block; margin-bottom: 3px; }
+    .vb-critical { background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid #ef444455; }
+    .vb-high     { background: rgba(249,115,22,0.15); color: #f97316; border: 1px solid #f9731655; }
+    .vb-medium   { background: rgba(234,179,8,0.15);  color: #eab308; border: 1px solid #eab30855; }
+    .vb-info     { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid #3b82f655; }
+    .vuln-msg    { color: var(--muted2); font-size: 0.73rem; line-height: 1.4; margin-top: 2px; }
+
+    /* Empty state */
+    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .empty-state p { font-family: var(--mono); font-size: 0.85rem; }
+
+    /* Error box */
+    .error-box {
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.4);
+      border-radius: var(--radius);
+      padding: 1rem 1.2rem;
+      color: #f87171;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      margin-top: 1.2rem;
+      display: none;
+    }
+    .error-box.show { display: block; }
+
+    /* Export btn */
+    .export-row { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 1rem; }
+    .export-btn {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      color: var(--muted2);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .export-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+    /* Footer */
+    footer {
+      margin-top: 4rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-family: var(--mono);
+      border-top: 1px solid var(--border);
+      padding-top: 1.5rem;
+    }
+    footer a { color: var(--teal); text-decoration: none; }
+
+    /* Scan animation on btn */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning { display: inline-block; animation: spin 0.8s linear infinite; }
+  </style>
+</head>
+<body>
+<main>
+  <!-- Header -->
+  <header>
+    <div class="logo-badge">NetScan Pro &nbsp;|&nbsp; Codtech Internship Task 3</div>
+    <h1>Advanced <span>Port Scanner</span></h1>
+    <p class="subtitle">Multi-threaded TCP port scanner with banner grabbing, vulnerability analysis, and detailed reports.</p>
+  </header>
+
+  <!-- Scan Card -->
+  <div class="scan-card">
+    <div class="form-row">
+      <div class="input-wrap">
+        <span class="icon">⌖</span>
+        <input type="text" id="target-input" placeholder="scanme.nmap.org  or  192.168.1.1" autocomplete="off" spellcheck="false" />
+      </div>
+      <button id="scan-btn" onclick="startScan()">⚡ SCAN</button>
+    </div>
+
+    <!-- Presets -->
+    <div class="options-row">
+      <span class="opt-label">PORT SET:</span>
+      <div class="presets">
+        <button class="preset-btn active" data-preset="top100" onclick="setPreset(this)">Top 100</button>
+        <button class="preset-btn" data-preset="well-known" onclick="setPreset(this)">Well-Known (1–1024)</button>
+        <button class="preset-btn" data-preset="custom" onclick="setPreset(this)">Custom</button>
+      </div>
+    </div>
+
+    <div id="custom-port-wrap">
+      <div class="input-wrap">
+        <span class="icon">#</span>
+        <input type="text" id="custom-ports" placeholder="22,80,443  or  8000-9000  or  21,22,80-90,443" />
+      </div>
+    </div>
+
+    <!-- Options -->
+    <div class="sliders">
+      <div class="slider-group">
+        <label>Threads <span id="thread-val">200</span></label>
+        <input type="range" id="threads" min="50" max="300" value="200" oninput="document.getElementById('thread-val').textContent=this.value" />
+      </div>
+      <div class="slider-group">
+        <label>Timeout (s) <span id="timeout-val">1.0</span></label>
+        <input type="range" id="timeout" min="0.3" max="3" step="0.1" value="1.0" oninput="document.getElementById('timeout-val').textContent=parseFloat(this.value).toFixed(1)" />
+      </div>
+    </div>
+
+    <div class="options-row" style="margin-top:0.8rem">
+      <label class="toggle-row">
+        <input type="checkbox" id="banner-toggle" checked />
+        <span>Banner grabbing</span>
+      </label>
+    </div>
+
+    <!-- Progress -->
+    <div id="progress-wrap">
+      <div class="progress-label">
+        <span id="progress-label-text">Scanning…</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+    </div>
+
+    <!-- Error -->
+    <div class="error-box" id="error-box"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="summary-grid">
+      <div class="summary-card"><div class="val" id="s-open">0</div><div class="lbl">Open Ports</div></div>
+      <div class="summary-card"><div class="val" id="s-total">0</div><div class="lbl">Ports Scanned</div></div>
+      <div class="summary-card"><div class="val" id="s-time">0s</div><div class="lbl">Elapsed</div></div>
+      <div class="summary-card"><div class="val" id="s-ip">—</div><div class="lbl">IP Address</div></div>
+    </div>
+
+    <!-- Risk bar -->
+    <div class="risk-section">
+      <div class="risk-title">Risk Distribution</div>
+      <div class="risk-bar" id="risk-bar"></div>
+      <div class="risk-legend">
+        <div class="item"><div class="dot" style="background:#ef4444"></div>Critical</div>
+        <div class="item"><div class="dot" style="background:#f97316"></div>High</div>
+        <div class="item"><div class="dot" style="background:#eab308"></div>Medium</div>
+        <div class="item"><div class="dot" style="background:#3b82f6"></div>Info</div>
+        <div class="item"><div class="dot" style="background:#22c55e"></div>No Risk</div>
+      </div>
+    </div>
+
+    <!-- Filter + export -->
+    <div class="filter-row">
+      <button class="filter-btn active" data-filter="all" onclick="filterPorts(this)">All</button>
+      <button class="filter-btn" data-filter="critical" onclick="filterPorts(this)">🔴 Critical</button>
+      <button class="filter-btn" data-filter="high" onclick="filterPorts(this)">🟠 High</button>
+      <button class="filter-btn" data-filter="medium" onclick="filterPorts(this)">🟡 Medium</button>
+      <button class="filter-btn" data-filter="info" onclick="filterPorts(this)">🔵 Info</button>
+      <span class="results-count" id="results-count"></span>
+      <button class="export-btn" onclick="exportJSON()">↓ JSON</button>
+      <button class="export-btn" onclick="exportCSV()">↓ CSV</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Port</th>
+            <th>State</th>
+            <th>Service</th>
+            <th>Banner</th>
+            <th>Security Note</th>
+          </tr>
+        </thead>
+        <tbody id="ports-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer>
+  ⚠ For authorized use only. Unauthorized scanning is illegal. &nbsp;|&nbsp;
+  Codtech IT Solutions Internship &nbsp;|&nbsp; Task 3: Port Scanner &nbsp;|&nbsp;
+  Built by <a href="#">Akash</a>
+</footer>
+
+<script>
+  let currentPreset = 'top100';
+  let scanData = null;
+  let fakeTimer = null;
+
+  // ── Preset toggle ─────────────────────────────────────────
+  function setPreset(btn) {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentPreset = btn.dataset.preset;
+    const wrap = document.getElementById('custom-port-wrap');
+    currentPreset === 'custom' ? wrap.classList.add('show') : wrap.classList.remove('show');
+  }
+
+  // ── Enter key ─────────────────────────────────────────────
+  document.getElementById('target-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startScan();
+  });
+
+  // ── Main scan ─────────────────────────────────────────────
+  async function startScan() {
+    const target  = document.getElementById('target-input').value.trim();
+    const ports   = document.getElementById('custom-ports').value.trim();
+    const threads = document.getElementById('threads').value;
+    const timeout = document.getElementById('timeout').value;
+    const banner  = document.getElementById('banner-toggle').checked;
+
+    if (!target) {
+      showError('Please enter a target IP or hostname.');
+      return;
+    }
+
+    // UI state
+    setScanning(true);
+    hideError();
+    document.getElementById('results').classList.remove('show');
+
+    // Fake progress animation (real scan has no streaming in this version)
+    animateProgress(0);
+    let pct = 0;
+    fakeTimer = setInterval(() => {
+      pct = Math.min(pct + Math.random() * 4, 90);
+      animateProgress(pct);
+    }, 300);
+
+    try {
+      const res = await fetch('/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          target, preset: currentPreset, ports,
+          threads: parseInt(threads), timeout: parseFloat(timeout), banner
+        })
+      });
+      const data = await res.json();
+
+      clearInterval(fakeTimer);
+      animateProgress(100);
+      await sleep(300);
+
+      if (data.error) { showError(data.error); setScanning(false); return; }
+
+      scanData = data;
+      renderResults(data);
+    } catch (err) {
+      clearInterval(fakeTimer);
+      showError('Network error: ' + err.message);
+    }
+
+    setScanning(false);
+  }
+
+  // ── Render results ────────────────────────────────────────
+  function renderResults(data) {
+    document.getElementById('s-open').textContent  = data.open_count;
+    document.getElementById('s-total').textContent = data.ports_scanned;
+    document.getElementById('s-time').textContent  = data.elapsed + 's';
+    document.getElementById('s-ip').textContent    = data.ip;
+
+    // Risk bar
+    const total = data.open_count || 1;
+    const stats = data.stats || {};
+    const bar = document.getElementById('risk-bar');
+    bar.innerHTML = [
+      ['#ef4444', stats.critical || 0],
+      ['#f97316', stats.high     || 0],
+      ['#eab308', stats.medium   || 0],
+      ['#3b82f6', stats.info     || 0],
+      ['#22c55e', stats.safe     || 0],
+    ].map(([color, count]) =>
+      count ? `<div class="risk-seg" style="background:${color};width:${(count/total*100).toFixed(1)}%"></div>` : ''
+    ).join('');
+
+    renderTable(data.open_ports, 'all');
+    document.getElementById('results').classList.add('show');
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderTable(ports, filter) {
+    const tbody = document.getElementById('ports-tbody');
+    let filtered = filter === 'all' ? ports : ports.filter(p => p.vuln_level === filter);
+
+    document.getElementById('results-count').textContent = `${filtered.length} port${filtered.length !== 1 ? 's' : ''} shown`;
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="5">
+        <div class="empty-state"><div class="icon">🔍</div><p>${filter === 'all' ? 'No open ports detected.' : 'No ports with this risk level.'}</p></div>
+      </td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(p => {
+      const vl = p.vuln_level;
+      const vbClass = vl ? `vb-${vl}` : '';
+      const vbLabel = vl ? vl.toUpperCase() : '';
+      return `<tr data-risk="${vl || 'safe'}">
+        <td><span class="port-num">${p.port}</span></td>
+        <td><span class="badge badge-open">OPEN</span></td>
+        <td><span class="svc">${p.service}</span></td>
+        <td><span class="banner-text">${escHtml(p.banner) || '<span style="color:var(--muted)">—</span>'}</span></td>
+        <td>
+          ${vbLabel ? `<span class="vuln-badge ${vbClass}">${vbLabel}</span><br>` : ''}
+          ${p.vuln_msg ? `<span class="vuln-msg">${escHtml(p.vuln_msg)}</span>` : '<span style="color:var(--muted);font-size:0.75rem">—</span>'}
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── Filter ────────────────────────────────────────────────
+  function filterPorts(btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (scanData) renderTable(scanData.open_ports, btn.dataset.filter);
+  }
+
+  // ── Exports ───────────────────────────────────────────────
+  function exportJSON() {
+    if (!scanData) return;
+    download('scan_report.json', JSON.stringify(scanData, null, 2), 'application/json');
+  }
+  function exportCSV() {
+    if (!scanData) return;
+    const rows = [['Port','State','Protocol','Service','Banner','Risk Level','Security Note']];
+    scanData.open_ports.forEach(p => rows.push([p.port,'open',p.proto,p.service,p.banner,p.vuln_level,p.vuln_msg]));
+    const csv = rows.map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+    download('scan_report.csv', csv, 'text/csv');
+  }
+  function download(name, content, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = name; a.click();
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+  function animateProgress(pct) {
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('progress-pct').textContent = Math.round(pct) + '%';
+  }
+  function setScanning(active) {
+    const btn  = document.getElementById('scan-btn');
+    const wrap = document.getElementById('progress-wrap');
+    btn.disabled = active;
+    btn.innerHTML = active ? '<span class="spinning">◌</span> Scanning…' : '⚡ SCAN';
+    active ? wrap.classList.add('show') : wrap.classList.remove('show');
+    if (!active) { animateProgress(0); }
+    document.getElementById('progress-label-text').textContent = active ? 'Scanning ports…' : 'Done';
+  }
+  function showError(msg) {
+    const b = document.getElementById('error-box');
+    b.textContent = '⚠ ' + msg;
+    b.classList.add('show');
+  }
+  function hideError() { document.getElementById('error-box').classList.remove('show'); }
+  function escHtml(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
